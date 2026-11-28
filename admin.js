@@ -279,10 +279,21 @@ const authHash = new URLSearchParams(location.hash.slice(1));
 if (authHash.get("type") === "recovery" && authHash.get("access_token")) {
   accessToken = authHash.get("access_token");
   sessionStorage.removeItem("gachalog-admin-token");
-  $("loginForm").classList.add("hidden");
-  $("resetRequestForm").classList.add("hidden");
-  $("resetPasswordForm").classList.remove("hidden");
-  $("loginMessage").textContent = "新しいパスワードを設定してください。";
+  fetch(`${SUPABASE_URL}/auth/v1/user`, {
+    headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${accessToken}`}
+  }).then(async response => {
+    const user = await response.json().catch(()=>({}));
+    if (!response.ok || user.id !== "89f33b86-35b8-446b-a0f1-c736c81d3d4b") {
+      throw new Error("管理者アカウントの再設定リンクではありません。");
+    }
+    $("loginForm").classList.add("hidden");
+    $("resetRequestForm").classList.add("hidden");
+    $("resetPasswordForm").classList.remove("hidden");
+    $("loginMessage").textContent = "新しいパスワードを設定してください。";
+  }).catch(error => {
+    accessToken = "";
+    $("loginMessage").textContent = "再設定リンクを確認できませんでした：" + error.message;
+  });
 } else if (accessToken) {
   enterAdminDashboard(accessToken).catch(error => {
     accessToken = "";
