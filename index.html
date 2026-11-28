@@ -50,10 +50,10 @@
       </section>
 
       <section class="view" id="submitProductView">
-        <div class="page-title"><p class="eyebrow">ADD TO CATALOG</p><h1>商品を登録申請</h1><p class="muted">あなたの見つけたガチャを、みんなの図鑑に追加しよう。</p></div>
+        <div class="page-title"><p class="eyebrow">ADD TO CATALOG</p><h1>商品を追加</h1><p class="muted">あなたの見つけたガチャを、みんなの図鑑に追加しよう。</p></div>
         <div id="productSubmitAuthNotice" class="empty-panel"><h2>ログインが必要です</h2><p class="muted">商品を登録するにはアカウントにログインしてください。</p><button class="dark-button" id="productSubmitLoginButton" type="button">ログイン・新規登録</button></div>
         <form id="productSubmissionForm" class="post-form" hidden>
-          <p class="form-hint">商品名以外は分かる範囲で入力してね。申請内容は管理者の確認後に図鑑へ公開されます。</p>
+          <p class="form-hint" id="productSubmissionPlanHint">無料会員の商品登録は運営への申請となり、確認後に図鑑へ公開されます。Premium会員は登録後すぐに公開できます。</p>
           <label class="form-label" for="submissionName">商品名（必須）</label><input id="submissionName" maxlength="100" required placeholder="例：ふわふわアニマルマスコット">
           <label class="form-label" for="submissionMaker">メーカー（任意）</label><input id="submissionMaker" maxlength="80" placeholder="例：バンダイ">
           <label class="form-label" for="submissionPrice">価格・円（任意）</label><input id="submissionPrice" type="number" min="0" max="100000" step="1" placeholder="例：300">
