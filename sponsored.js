@@ -1,11 +1,11 @@
 // GachaLog sponsored placements. Ads are clearly labeled and only active within their scheduled period.
 (() => {
-  const URL = "https://gwaqioappwunlmobsppb.supabase.co";
+  const SUPABASE_URL = "https://gwaqioappwunlmobsppb.supabase.co";
   const KEY = "sb_publishable_8KL4NTUVD-qu5WtvwJ8o4A_8S8iJB7C";
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   async function loadSponsored() {
     const now = new Date().toISOString();
-    const endpoint = new URL(URL + "/rest/v1/ad_campaigns");
+    const endpoint = new URL(SUPABASE_URL + "/rest/v1/ad_campaigns");
     endpoint.searchParams.set("select","id,title,advertiser,description,image_url,target_url,placement");
     endpoint.searchParams.set("status","eq.active");
     endpoint.searchParams.set("start_at","lte."+now);
@@ -24,7 +24,7 @@
         </a>`;
       const bindClicks = slot => slot.querySelectorAll("[data-sponsored-id]").forEach(link => link.addEventListener("click", () => {
         const id = Number(link.dataset.sponsoredId);
-        fetch(URL+"/rest/v1/rpc/increment_ad_campaign_click",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json"},body:JSON.stringify({campaign_id:id})}).catch(()=>{});
+        fetch(SUPABASE_URL+"/rest/v1/rpc/increment_ad_campaign_click",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json"},body:JSON.stringify({campaign_id:id})}).catch(()=>{});
       }));
       ["home","catalog"].forEach(place => {
         const slot = document.getElementById(place === "home" ? "homeSponsored" : "catalogSponsored");
