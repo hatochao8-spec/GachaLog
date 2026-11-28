@@ -453,6 +453,7 @@
 
   async function loadProfile() {
     if (!user) return;
+    await refreshPremiumStatus();
     const profileResult = await db.from("profiles").select("*").eq("id",user.id).maybeSingle();
     if (profileResult.error || !profileResult.data) return;
     const p = profileResult.data;
@@ -474,6 +475,10 @@
       '<div class="profile-hero">' + avatar(p) + '<h2>' + esc(p.display_name) + '</h2><p class="auth-user-chip">@' + esc(p.username) + '</p><p class="profile-bio">' + esc(p.bio || "自己紹介はまだありません。") + '</p>' +
       '<div class="profile-stats"><div><strong>' + (counts[0].count || 0) + '</strong><span>投稿</span></div><div><strong>' + (counts[1].count || 0) + '</strong><span>フォロワー</span></div><div><strong>' + (counts[2].count || 0) + '</strong><span>フォロー</span></div></div>' +
       '<div class="profile-actions"><button id="editProfileButton">プロフィールを編集</button><button id="logoutButton">ログアウト</button></div></div>' +
+      '<section class="premium-card"><h3>GachaLog Premium</h3><p>月額300円で、商品を運営の事前確認なしで図鑑に直接追加できます。</p>' +
+      '<p class="premium-status">' + (isPremium ? '現在Premium会員です。' : '現在は無料会員です。') + '</p>' +
+      (isPremium ? '<button type="button" id="premiumPortalButton">お支払い・解約を管理する</button>' : '<button type="button" class="dark-button" id="premiumCheckoutButton">月額300円でPremiumに登録</button>') +
+      '</section>' +
       '<h3 class="profile-section-title">コレクション (' + ownedItems.length + ')</h3><div class="profile-collection-grid">' + renderCollectionProducts(ownedItems) + '</div>' +
       '<h3 class="profile-section-title">シリーズ達成率</h3><div class="series-progress-list">' + renderSeriesProgress(ownedItems, catalogResult.data || []) + '</div>' +
       '<h3 class="profile-section-title">ほしい物リスト (' + wishItems.length + ')</h3><div class="profile-collection-grid">' + renderCollectionProducts(wishItems) + '</div>' +
@@ -483,6 +488,28 @@
       ((postsResult.data || []).map(post => '<article class="post-card">' + (post.content ? '<p class="post-content">' + esc(post.content) + '</p>' : "") + (post.image_path ? '<img class="post-image" src="' + esc(post.image_path) + '" alt="">' : "") + '<small class="post-time">' + esc(dateLabel(post.created_at)) + '</small></article>').join("") || '<p class="empty-message">まだ投稿はありません。</p>') + '</div>';
     $("#profilePanel").hidden = false;
     $("#editProfileButton").addEventListener("click", () => $("#profileEditForm").hidden = !$("#profileEditForm").hidden);
+    const premiumCheckoutButton = $("#premiumCheckoutButton");
+    if (premiumCheckoutButton) premiumCheckoutButton.addEventListener("click", async () => {
+      premiumCheckoutButton.disabled = true;
+      premiumCheckoutButton.textContent = "決済ページを準備しています...";
+      const result = await db.functions.invoke("create-checkout");
+      if (result.error || !result.data?.url) {
+        premiumCheckoutButton.disabled = false;
+        premiumCheckoutButton.textContent = "月額300円でPremiumに登録";
+        return notify("決済ページを開けませんでした。時間をおいて再度お試しください。");
+      }
+      window.location.href = result.data.url;
+    });
+    const premiumPortalButton = $("#premiumPortalButton");
+    if (premiumPortalButton) premiumPortalButton.addEventListener("click", async () => {
+      premiumPortalButton.disabled = true;
+      const result = await db.functions.invoke("create-portal-session");
+      if (result.error || !result.data?.url) {
+        premiumPortalButton.disabled = false;
+        return notify("お支払い管理ページを開けませんでした。");
+      }
+      window.location.href = result.data.url;
+    });
     $("#logoutButton").addEventListener("click", async () => {
       const result = await db.auth.signOut();
       if (result.error) return notify(result.error.message);
