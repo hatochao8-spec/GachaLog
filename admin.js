@@ -156,13 +156,12 @@ async function updateStatus(id, action) {
     setMessage(`更新エラー：${error.message}`, true);
   }
 }
-let pendingOtpEmail = "";
 async function enterAdminDashboard(token) {
   accessToken = token;
   const userResponse = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
     headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${accessToken}`}
   });
-  const userData = await userResponse.json();
+  const userData = await userResponse.json().catch(()=>({}));
   if (!userResponse.ok || userData.id !== "89f33b86-35b8-446b-a0f1-c736c81d3d4b") {
     accessToken = "";
     sessionStorage.removeItem("gachalog-admin-token");
@@ -170,78 +169,126 @@ async function enterAdminDashboard(token) {
   }
   sessionStorage.setItem("gachalog-admin-token", accessToken);
   $("loginMessage").textContent = "";
-  $("otpRequestForm").classList.add("hidden");
-  $("otpVerifyForm").classList.add("hidden");
+  $("loginForm").classList.add("hidden");
+  $("resetRequestForm").classList.add("hidden");
+  $("resetPasswordForm").classList.add("hidden");
   showDashboard();
   await loadPending();
   await loadPendingVariants();
   await loadAdminVariantProducts();
   await loadCampaigns();
 }
-async function sendAdminOtp() {
+
+$("loginForm").addEventListener("submit", async event => {
+  event.preventDefault();
   const email = $("adminEmail").value.trim();
-  if (!email) throw new Error("メールアドレスを入力してください。");
-  const response = await fetch(`${SUPABASE_URL}/auth/v1/otp`, {
-    method:"POST",
-    headers:{apikey:SUPABASE_KEY,"Content-Type":"application/json"},
-    body:JSON.stringify({email,create_user:false})
-  });
-  const data = await response.json().catch(()=>({}));
-  if (!response.ok) throw new Error(data.msg || data.message || data.error_description || "認証コードを送信できませんでした。");
-  pendingOtpEmail = email;
-  $("otpVerifyForm").classList.remove("hidden");
-  $("loginMessage").textContent = "認証コードをメールで送信しました。受信した6桁の数字を入力してください。迷惑メールフォルダも確認してください。";
-}
-$("otpRequestForm").addEventListener("submit", async event => {
-  event.preventDefault();
-  const button = event.submitter || $("otpRequestForm").querySelector('button[type="submit"]');
+  const password = $("adminPassword").value;
+  const button = event.submitter || $("loginForm").querySelector('button[type="submit"]');
   button.disabled = true;
-  $("loginMessage").textContent = "認証コードを送信しています...";
-  try { await sendAdminOtp(); }
-  catch(error) { $("loginMessage").textContent = "送信エラー：" + error.message; }
-  finally { button.disabled = false; }
-});
-$("otpVerifyForm").addEventListener("submit", async event => {
-  event.preventDefault();
-  const token = $("adminOtp").value.trim();
-  if (!/^[0-9]{6}$/.test(token)) {
-    $("loginMessage").textContent = "6桁の数字を入力してください。";
-    return;
-  }
-  const button = event.submitter || $("otpVerifyForm").querySelector('button[type="submit"]');
-  button.disabled = true;
-  $("loginMessage").textContent = "コードを確認しています...";
+  $("loginMessage").textContent = "ログインしています...";
   try {
-    const response = await fetch(`${SUPABASE_URL}/auth/v1/verify`, {
+    const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
       method:"POST",
       headers:{apikey:SUPABASE_KEY,"Content-Type":"application/json"},
-      body:JSON.stringify({email:pendingOtpEmail,token,type:"email"})
+      body:JSON.stringify({email,password})
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.msg || data.message || data.error_description || "コードが正しくないか、有効期限が切れています。");
+    const data = await response.json().catch(()=>({}));
+    if (!response.ok) throw new Error(data.msg || data.message || data.error_description || "メールアドレスまたはパスワードが正しくありません。");
     await enterAdminDashboard(data.access_token);
-  } catch(error) { $("loginMessage").textContent = "ログインエラー：" + error.message; }
-  finally { button.disabled = false; }
+  } catch(error) {
+    $("loginMessage").textContent = "ログインできませんでした：" + error.message;
+  } finally { button.disabled = false; }
 });
-$("resendOtp").addEventListener("click", async () => {
-  const button = $("resendOtp");
+
+$("showResetForm").addEventListener("click", () => {
+  $("loginForm").classList.add("hidden");
+  $("resetRequestForm").classList.remove("hidden");
+  $("resetEmail").value = $("adminEmail").value.trim();
+  $("loginMessage").textContent = "登録済みの管理者メールアドレスを入力してください。";
+});
+$("backToLogin").addEventListener("click", () => {
+  $("resetRequestForm").classList.add("hidden");
+  $("loginForm").classList.remove("hidden");
+  $("loginMessage").textContent = "";
+});
+$("resetRequestForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const email = $("resetEmail").value.trim();
+  const button = event.submitter || $("resetRequestForm").querySelector('button[type="submit"]');
   button.disabled = true;
-  try { await sendAdminOtp(); }
-  catch(error) { $("loginMessage").textContent = "再送信エラー：" + error.message; }
-  finally { button.disabled = false; }
+  $("loginMessage").textContent = "再設定メールを送信しています...";
+  try {
+    const redirectTo = `${location.origin}${location.pathname}`;
+    const response = await fetch(`${SUPABASE_URL}/auth/v1/recover?redirect_to=${encodeURIComponent(redirectTo)}`, {
+      method:"POST",
+      headers:{apikey:SUPABASE_KEY,"Content-Type":"application/json"},
+      body:JSON.stringify({email})
+    });
+    const data = await response.json().catch(()=>({}));
+    if (!response.ok) throw new Error(data.msg || data.message || "再設定メールを送信できませんでした。");
+    $("loginMessage").textContent = "再設定メールを送信しました。メール内のリンクを開いてください。届かない場合は迷惑メールフォルダも確認してください。";
+  } catch(error) {
+    $("loginMessage").textContent = "送信できませんでした：" + error.message;
+  } finally { button.disabled = false; }
 });
+
+$("resetPasswordForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const password = $("newAdminPassword").value;
+  const confirmPassword = $("confirmAdminPassword").value;
+  if (password.length < 8) {
+    $("loginMessage").textContent = "新しいパスワードは8文字以上にしてください。";
+    return;
+  }
+  if (password !== confirmPassword) {
+    $("loginMessage").textContent = "確認用パスワードが一致しません。";
+    return;
+  }
+  const button = event.submitter || $("resetPasswordForm").querySelector('button[type="submit"]');
+  button.disabled = true;
+  $("loginMessage").textContent = "パスワードを更新しています...";
+  try {
+    const response = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      method:"PUT",
+      headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${accessToken}`,"Content-Type":"application/json"},
+      body:JSON.stringify({password})
+    });
+    const data = await response.json().catch(()=>({}));
+    if (!response.ok) throw new Error(data.msg || data.message || "パスワードを更新できませんでした。");
+    accessToken = "";
+    sessionStorage.removeItem("gachalog-admin-token");
+    history.replaceState(null, "", location.pathname);
+    $("resetPasswordForm").classList.add("hidden");
+    $("loginForm").classList.remove("hidden");
+    $("adminPassword").value = "";
+    $("loginMessage").textContent = "パスワードを変更しました。新しいパスワードでログインしてください。";
+  } catch(error) {
+    $("loginMessage").textContent = "更新できませんでした：" + error.message;
+  } finally { button.disabled = false; }
+});
+
 $("logout").addEventListener("click", () => {
   accessToken = "";
   sessionStorage.removeItem("gachalog-admin-token");
   $("loginMessage").textContent = "ログアウトしました。";
   showLogin();
+  $("loginForm").classList.remove("hidden");
 });
-if (accessToken) {
+
+const authHash = new URLSearchParams(location.hash.slice(1));
+if (authHash.get("type") === "recovery" && authHash.get("access_token")) {
+  accessToken = authHash.get("access_token");
+  sessionStorage.removeItem("gachalog-admin-token");
+  $("loginForm").classList.add("hidden");
+  $("resetRequestForm").classList.add("hidden");
+  $("resetPasswordForm").classList.remove("hidden");
+  $("loginMessage").textContent = "新しいパスワードを設定してください。";
+} else if (accessToken) {
   enterAdminDashboard(accessToken).catch(error => {
     accessToken = "";
     sessionStorage.removeItem("gachalog-admin-token");
     showLogin();
-    $("loginMessage").textContent = "セッションが切れました。メール認証で再ログインしてください。";
+    $("loginMessage").textContent = "セッションが切れました。メールアドレスとパスワードでログインしてください。";
   });
 }
 
