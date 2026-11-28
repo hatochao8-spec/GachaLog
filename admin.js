@@ -100,6 +100,37 @@ $("adminVariantForm")?.addEventListener("submit", async event => {
   } catch (error) { setMessage("登録できませんでした：" + error.message,true); }
   finally { button.disabled = false; }
 });
+
+async function loadCommunityProducts() {
+  const target = $("communityProductsList");
+  if (!target) return;
+  target.innerHTML = '<p class="muted">読み込み中...</p>';
+  try {
+    const rows = await api("/rest/v1/products?select=id,name,maker,category,created_at,submitted_by,status&status=eq.published&submitted_by=not.is.null&order=id.desc&limit=100");
+    target.innerHTML = rows.length ? rows.map(p => `
+      <article class="item">
+        <div class="item-main"><h3>${escapeHTML(p.name)}</h3>
+          <div class="meta">メーカー：${escapeHTML(p.maker || "未設定")} ・ カテゴリ：${escapeHTML(p.category || "未設定")}<br>登録者ID：${escapeHTML(p.submitted_by)}</div>
+        </div>
+        <div class="item-actions actions"><button class="danger" data-community-hide="${p.id}">非公開にする</button></div>
+      </article>`).join("") : '<p class="muted">確認対象の商品はありません。</p>';
+    target.querySelectorAll("[data-community-hide]").forEach(button => button.addEventListener("click", async () => {
+      if (!confirm("この商品を図鑑から非公開にしますか？")) return;
+      button.disabled = true;
+      try {
+        await api("/rest/v1/products?id=eq." + encodeURIComponent(button.dataset.communityHide), {
+          method:"PATCH", headers:{Prefer:"return=minimal"}, body:JSON.stringify({status:"rejected"})
+        });
+        setMessage("商品を非公開にしました。");
+        await loadCommunityProducts();
+      } catch(error) { setMessage("非公開にできませんでした：" + error.message,true); button.disabled=false; }
+    }));
+  } catch(error) {
+    target.innerHTML = '<p class="muted">商品を読み込めませんでした。</p>';
+    setMessage("直接追加商品の読み込みエラー：" + error.message,true);
+  }
+}
+
 async function loadPendingVariants() {
   const target = $("pendingVariants");
   if (!target) return;
@@ -174,6 +205,7 @@ async function enterAdminDashboard(token) {
   $("resetPasswordForm").classList.add("hidden");
   showDashboard();
   await loadPending();
+  await loadCommunityProducts();
   await loadPendingVariants();
   await loadAdminVariantProducts();
   await loadCampaigns();
