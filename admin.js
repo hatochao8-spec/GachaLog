@@ -339,7 +339,13 @@ $("campaignForm")?.addEventListener("submit", async event => {
   if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) {
     return setMessage("掲載終了日時は開始日時より後にしてください。",true);
   }
-  if (!/^https?:\\/\\//i.test(targetUrl)) return setMessage("リンク先はhttps://から始まるURLを入力してください。",true);
+  let parsedTargetUrl;
+  try { parsedTargetUrl = new URL(targetUrl); } catch {
+    return setMessage("正しいURLを入力してください。",true);
+  }
+  if (!["http:", "https:"].includes(parsedTargetUrl.protocol)) {
+    return setMessage("リンク先はhttps://から始まるURLを入力してください。",true);
+  }
   const button = event.submitter || $("campaignForm").querySelector('button[type="submit"]');
   button.disabled = true;
   try {
