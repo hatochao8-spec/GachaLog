@@ -33,7 +33,7 @@ as $$
     from public.gachalog_subscriptions s
     where s.user_id = auth.uid()
       and s.status in ('active','trialing')
-      and (s.current_period_end is null or s.current_period_end > now())
+      and s.current_period_end > now()
   );
 $$;
 revoke all on function public.is_gachalog_premium() from public;
@@ -56,3 +56,12 @@ grant usage, select on sequence public.products_id_seq to authenticated;
 
 create index if not exists gachalog_subscriptions_status_idx
 on public.gachalog_subscriptions (status, current_period_end);
+
+-- Stripe Webhookの重複イベント処理用ログ
+create table if not exists public.gachalog_stripe_webhook_events (
+  event_id text primary key,
+  event_type text not null,
+  processed_at timestamptz not null default now()
+);
+alter table public.gachalog_stripe_webhook_events enable row level security;
+revoke all on public.gachalog_stripe_webhook_events from anon, authenticated;
