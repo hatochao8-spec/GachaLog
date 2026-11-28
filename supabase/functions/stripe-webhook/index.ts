@@ -32,16 +32,19 @@ Deno.serve(async (req) => {
   try {
     const event = JSON.parse(rawBody);
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-    const { error: eventError } = await supabase.from("gachalog_stripe_webhook_events")
-      .insert({ event_id: event.id, event_type: event.type });
-    if (eventError?.code === "23505") return new Response("Already processed", { status: 200 });
-    if (eventError) throw eventError;
+    const { data: seenEvent, error: lookupError } = await supabase.from("gachalog_stripe_webhook_events")
+      .select("event_id").eq("event_id", event.id).maybeSingle();
+    if (lookupError) throw lookupError;
+    if (seenEvent) return new Response("Already processed", { status: 200 });
 
     const object = event.data.object;
     const supported = ["checkout.session.completed", "customer.subscription.created",
       "customer.subscription.updated", "customer.subscription.deleted",
       "invoice.paid", "invoice.payment_failed"];
-    if (!supported.includes(event.type)) return new Response("Ignored", { status: 200 });
+    if (!supported.includes(event.type)) {
+      await supabase.from("gachalog_stripe_webhook_events").insert({ event_id: event.id, event_type: event.type });
+      return new Response("Ignored", { status: 200 });
+    }
 
     let userId = object.metadata?.user_id || object.client_reference_id || null;
     const customerId = typeof object.customer === "string" ? object.customer : object.customer?.id;
@@ -80,11 +83,23 @@ Deno.serve(async (req) => {
         object.status === "past_due" ? "past_due" : "canceled";
       periodEnd = object.current_period_end ? new Date(object.current_period_end * 1000).toISOString() : null;
       subscriptionId = object.id;
-    } else if (event.type === "invoice.payment_failed") {
-      status = "past_due";
-    } else if (event.type === "invoice.paid") {
-      // Invoice success does not grant access on its own; subscription.updated is authoritative.
-      return new Response("Invoice recorded", { status: 200 });
+    } else if (event.type === "invoice.payment_failed" || event.type === "invoice.paid") {
+      const invoiceSubscription = object.subscription ||
+        object.parent?.subscription_details?.subscription || null;
+      if (!invoiceSubscription) {
+        if (event.type === "invoice.payment_failed") status = "past_due";
+      } else {
+        const stripeResponse = await fetch("https://api.stripe.com/v1/subscriptions/" + invoiceSubscription, {
+          headers: { Authorization: "Bearer " + Deno.env.get("STRIPE_SECRET_KEY") },
+        });
+        const sub = await stripeResponse.json();
+        if (!stripeResponse.ok) throw new Error("Unable to retrieve subscription for invoice event");
+        status = sub.status === "trialing" ? "trialing" :
+          sub.status === "active" ? "active" :
+          sub.status === "past_due" ? "past_due" : "canceled";
+        periodEnd = sub.current_period_end ? new Date(sub.current_period_end * 1000).toISOString() : null;
+        subscriptionId = sub.id;
+      }
     }
     const row = {
       user_id: userId,
@@ -96,6 +111,9 @@ Deno.serve(async (req) => {
     };
     const { error } = await supabase.from("gachalog_subscriptions").upsert(row, { onConflict: "user_id" });
     if (error) throw error;
+    const { error: eventInsertError } = await supabase.from("gachalog_stripe_webhook_events")
+      .insert({ event_id: event.id, event_type: event.type });
+    if (eventInsertError && eventInsertError.code !== "23505") throw eventInsertError;
     return new Response("OK", { status: 200 });
   } catch (error) {
     console.error(error);
