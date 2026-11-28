@@ -7,7 +7,7 @@ create table if not exists public.ad_campaigns (
   description text,
   image_url text,
   target_url text not null check (target_url ~* '^https?://'),
-  placement text not null default 'both' check (placement in ('home','catalog','both')),
+  placement text not null default 'both',
   start_at timestamptz not null,
   end_at timestamptz not null,
   status text not null default 'active' check (status in ('active','paused','ended')),
@@ -15,6 +15,10 @@ create table if not exists public.ad_campaigns (
   created_at timestamptz not null default now(),
   constraint ad_campaign_dates_valid check (end_at > start_at)
 );
+-- Extend placements to include a persistent bottom banner. Safe to rerun.
+alter table public.ad_campaigns drop constraint if exists ad_campaigns_placement_check;
+alter table public.ad_campaigns add constraint ad_campaigns_placement_check
+  check (placement in ('home','catalog','both','banner'));
 alter table public.ad_campaigns enable row level security;
 drop policy if exists "Anyone can view currently running sponsored campaigns" on public.ad_campaigns;
 create policy "Anyone can view currently running sponsored campaigns"
