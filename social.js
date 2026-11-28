@@ -11,6 +11,8 @@
   let loadingFeed = false;
   let feedFilter = "all";
   let collectionRows = [];
+  let isPremium = false;
+  let premiumStatusLoaded = false;
 
   function esc(v) {
     return String(v == null ? "" : v).replace(/[&<>"']/g, function(c) {
@@ -50,6 +52,23 @@
     user = result.data.session ? result.data.session.user : null;
     updateAuthUI();
   }
+  async function refreshPremiumStatus() {
+    isPremium = false;
+    premiumStatusLoaded = false;
+    if (user) {
+      const result = await db.rpc("is_gachalog_premium");
+      if (result.error) console.warn("Premium status:", result.error);
+      else isPremium = result.data === true;
+    }
+    premiumStatusLoaded = true;
+    const button = $("#productSubmissionForm button[type=submit]");
+    const hint = $("#productSubmissionPlanHint");
+    if (button) button.textContent = isPremium ? "商品を直接追加する" : "商品を申請する";
+    if (hint) hint.textContent = isPremium
+      ? "Premium会員特典：商品は登録後すぐに図鑑へ公開されます。運営が後から内容を確認します。"
+      : "無料会員の商品登録は運営への申請となり、確認後に図鑑へ公開されます。Premium会員は登録後すぐに公開できます。";
+  }
+
   function updateAuthUI() {
     $("#postAuthNotice").hidden = !!user;
     $("#createPostForm").hidden = !user;
@@ -57,8 +76,8 @@
     $("#profileButton").textContent = user ? "●" : "○";
     if ($("#productSubmitAuthNotice")) $("#productSubmitAuthNotice").hidden = !!user;
     if ($("#productSubmissionForm")) $("#productSubmissionForm").hidden = !user;
-    if (user) { loadCollection().then(loadProfile); refreshNotificationBadge(); }
-    else { collectionRows = []; window.gachaSetCollectionData?.([], []); }
+    if (user) { loadCollection().then(loadProfile); refreshNotificationBadge(); refreshPremiumStatus(); }
+    else { collectionRows = []; isPremium = false; premiumStatusLoaded = true; window.gachaSetCollectionData?.([], []); refreshPremiumStatus(); }
   }
 
   async function authSubmit(event) {
@@ -288,6 +307,9 @@
     if (!user) return showAuth("login");
     const name = $("#submissionName").value.trim();
     if (!name) return notify("商品名を入力してください。");
+    const premiumCheck = await db.rpc("is_gachalog_premium");
+    if (premiumCheck.error) return notify("会員状態を確認できませんでした。時間をおいて再度お試しください。");
+    const directPublish = premiumCheck.data === true;
     const file = $("#submissionImage").files[0];
     if (file && !file.type.startsWith("image/")) return notify("画像ファイルを選んでください。");
     if (file && file.size > 5 * 1024 * 1024) return notify("画像は5MB以下にしてください。");
@@ -322,13 +344,15 @@
         image_source: imageUrl ? "user_upload" : null,
         source_url: "user-submission://" + crypto.randomUUID(),
         submitted_by: user.id,
-        status: "pending"
+        status: directPublish ? "published" : "pending"
       };
       const inserted = await db.from("products").insert(payload);
       if (inserted.error) throw inserted.error;
       $("#productSubmissionForm").reset();
-      message.textContent = "申請を受け付けました。管理者の確認後に図鑑へ公開されます。";
-      notify("商品を申請しました！");
+      message.textContent = directPublish
+        ? "商品を図鑑に直接追加しました。運営が後から内容を確認します。"
+        : "申請を受け付けました。管理者の確認後に図鑑へ公開されます。";
+      notify(directPublish ? "商品を図鑑に追加しました！" : "商品を申請しました！");
     } catch (error) {
       console.error("Product submission:",error);
       message.textContent = "申請できませんでした：" + (error.message || "エラー");
