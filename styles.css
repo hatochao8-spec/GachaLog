@@ -209,3 +209,8 @@ dialog{border:0;border-radius:20px;padding:22px;width:calc(100% - 34px);max-widt
 .post-card .post-actions{padding:11px 15px;margin:10px 0 0}
 .post-card .post-comments,.post-card .comment-form{margin-left:15px;margin-right:15px}
 .post-card .comment-form{margin-bottom:14px}
+
+.profile-post-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin-top:10px}
+.profile-post-tile{min-width:0;aspect-ratio:1/1;overflow:hidden;background:#edf1ea;display:grid;place-items:center}
+.profile-post-tile img{display:block;width:100%;height:100%;object-fit:cover}
+.profile-post-tile p{padding:8px;margin:0;font-size:10px;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow-wrap:anywhere}
