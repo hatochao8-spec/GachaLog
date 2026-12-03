@@ -113,7 +113,7 @@ async function loadCommunityProducts() {
           <div class="meta">メーカー：${escapeHTML(p.maker || "未設定")} ・ カテゴリ：${escapeHTML(p.category || "未設定")}<br>登録者ID：${escapeHTML(p.submitted_by)}</div>
         </div>
         <div class="item-actions actions"><button class="danger" data-community-hide="${p.id}">非公開にする</button></div>
-      </article>`).join("") : '<p class="muted">確認対象の商品はありません。</p>';
+      </article>`).join("") : '<p class="muted">ユーザーが追加した公開商品はまだありません。</p>';
     target.querySelectorAll("[data-community-hide]").forEach(button => button.addEventListener("click", async () => {
       if (!confirm("この商品を図鑑から非公開にしますか？")) return;
       button.disabled = true;
@@ -127,7 +127,7 @@ async function loadCommunityProducts() {
     }));
   } catch(error) {
     target.innerHTML = '<p class="muted">商品を読み込めませんでした。</p>';
-    setMessage("直接追加商品の読み込みエラー：" + error.message,true);
+    setMessage("ユーザー追加商品の読み込みエラー：" + error.message,true);
   }
 }
 
