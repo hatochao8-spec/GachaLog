@@ -63,10 +63,8 @@
     premiumStatusLoaded = true;
     const button = $("#productSubmissionForm button[type=submit]");
     const hint = $("#productSubmissionPlanHint");
-    if (button) button.textContent = isPremium ? "商品を直接追加する" : "商品を申請する";
-    if (hint) hint.textContent = isPremium
-      ? "Premium会員特典：商品は登録後すぐに図鑑へ公開されます。運営が後から内容を確認します。"
-      : "無料会員の商品登録は運営への申請となり、確認後に図鑑へ公開されます。Premium会員は登録後すぐに公開できます。";
+    if (button) button.textContent = "商品を図鑑に追加する";
+    if (hint) hint.textContent = "無料会員・Premium会員を問わず、登録した商品はすぐに図鑑へ公開されます。登録内容は運営が必要に応じて後から確認します。";
   }
 
   function updateAuthUI() {
@@ -307,16 +305,14 @@
     if (!user) return showAuth("login");
     const name = $("#submissionName").value.trim();
     if (!name) return notify("商品名を入力してください。");
-    const premiumCheck = await db.rpc("is_gachalog_premium");
-    if (premiumCheck.error) return notify("会員状態を確認できませんでした。時間をおいて再度お試しください。");
-    const directPublish = premiumCheck.data === true;
+    const directPublish = true;
     const file = $("#submissionImage").files[0];
     if (file && !file.type.startsWith("image/")) return notify("画像ファイルを選んでください。");
     if (file && file.size > 5 * 1024 * 1024) return notify("画像は5MB以下にしてください。");
     const button = $("#productSubmissionForm").querySelector('button[type="submit"]');
     const message = $("#productSubmissionMessage");
     button.disabled = true;
-    button.textContent = "申請しています...";
+    button.textContent = "登録しています...";
     message.textContent = "";
     try {
       const duplicate = await db.from("products").select("id,name").eq("status","published").ilike("name",name).limit(1);
@@ -349,17 +345,15 @@
       const inserted = await db.from("products").insert(payload);
       if (inserted.error) throw inserted.error;
       $("#productSubmissionForm").reset();
-      message.textContent = directPublish
-        ? "商品を図鑑に直接追加しました。運営が後から内容を確認します。"
-        : "申請を受け付けました。管理者の確認後に図鑑へ公開されます。";
-      notify(directPublish ? "商品を図鑑に追加しました！" : "商品を申請しました！");
+      message.textContent = "商品を図鑑に追加しました。運営が必要に応じて内容を確認します。";
+      notify("商品を図鑑に追加しました！");
     } catch (error) {
       console.error("Product submission:",error);
       message.textContent = "申請できませんでした：" + (error.message || "エラー");
       notify("商品申請に失敗しました。");
     } finally {
       button.disabled = false;
-      button.textContent = "商品を申請する";
+      button.textContent = "商品を図鑑に追加する";
     }
   }
 
@@ -475,7 +469,7 @@
       '<div class="profile-hero">' + avatar(p) + '<h2>' + esc(p.display_name) + '</h2><p class="auth-user-chip">@' + esc(p.username) + '</p><p class="profile-bio">' + esc(p.bio || "自己紹介はまだありません。") + '</p>' +
       '<div class="profile-stats"><div><strong>' + (counts[0].count || 0) + '</strong><span>投稿</span></div><div><strong>' + (counts[1].count || 0) + '</strong><span>フォロワー</span></div><div><strong>' + (counts[2].count || 0) + '</strong><span>フォロー</span></div></div>' +
       '<div class="profile-actions"><button id="editProfileButton">プロフィールを編集</button><button id="logoutButton">ログアウト</button></div></div>' +
-      '<section class="premium-card"><h3>GachaLog Premium</h3><p>月額300円で、商品を運営の事前確認なしで図鑑に直接追加できます。</p>' +
+      '<section class="premium-card"><h3>GachaLog Premium</h3><p>月額300円で広告非表示など、GachaLogをより快適に使える追加特典を提供予定です。</p>' +
       '<p class="premium-status">' + (isPremium ? '現在Premium会員です。' : '現在は無料会員です。') + '</p>' +
       (isPremium ? '<button type="button" id="premiumPortalButton">お支払い・解約を管理する</button>' : '<button type="button" class="dark-button" id="premiumCheckoutButton">月額300円でPremiumに登録</button>') +
       '</section>' +
