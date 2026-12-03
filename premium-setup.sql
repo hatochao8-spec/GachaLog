@@ -1,4 +1,4 @@
--- GachaLog Premium（月額300円）とPremium会員の商品直接追加
+-- GachaLog Premium（月額300円）の会員管理
 -- Supabase SQL Editorで実行してください。
 -- Stripe決済連携は次の段階で追加します。このSQLだけでは課金は発生しません。
 
@@ -42,15 +42,10 @@ grant execute on function public.is_gachalog_premium() to authenticated;
 alter table public.products enable row level security;
 drop policy if exists "Authenticated users can submit products" on public.products;
 drop policy if exists "Users can submit pending products or publish as Premium" on public.products;
-create policy "Users can submit pending products or publish as Premium"
+drop policy if exists "Authenticated users can add published products" on public.products;
+create policy "Authenticated users can add published products"
 on public.products for insert to authenticated
-with check (
-  auth.uid() = submitted_by
-  and (
-    status = 'pending'
-    or (status = 'published' and public.is_gachalog_premium())
-  )
-);
+with check (auth.uid() = submitted_by and status = 'published');
 grant insert on public.products to authenticated;
 grant usage, select on sequence public.products_id_seq to authenticated;
 
