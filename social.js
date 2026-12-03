@@ -276,7 +276,7 @@
         }).join("");
         return '<article class="post-card" data-post-id="' + post.id + '">' +
           '<div class="post-head">' + avatar(p) + '<div class="post-author"><strong>' + esc(p && p.display_name || "ガチャ好き") + '</strong><small>@' + esc(p && p.username || "user") + '</small></div><time class="post-time">' + esc(dateLabel(post.created_at)) + '</time></div>' +
-          (post.image_path ? '<img class="post-image" src="' + esc(post.image_path) + '" alt="ユーザー投稿画像" loading="lazy">' : '<div class="post-image-placeholder">📷</div>') +
+          (post.image_path ? '<img class="post-image" src="' + esc(post.image_path) + '" alt="ユーザー投稿画像" loading="lazy">' : "") +
           (post.content ? '<p class="post-content">' + esc(post.content) + '</p>' : "") +
           (product ? '<button type="button" class="post-product" data-action="product" data-product-id="' + post.product_id + '">🎁 関連商品：' + esc(product.name) + (product.maker ? ' ・ ' + esc(product.maker) : "") + '　›</button>' : "") +
           '<div class="post-actions"><button type="button" data-action="like" class="' + (liked ? "liked" : "") + '">♡ ' + postLikes.length + ' いいね</button><button type="button" data-action="comments">コメント ' + postComments.length + '件</button>' +
